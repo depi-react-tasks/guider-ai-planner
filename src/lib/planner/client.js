@@ -84,8 +84,18 @@ function fill(plan, answers = {}) {
 
 const usable = (plan) => plan && Array.isArray(plan.days) && plan.days.length && plan.days.every((day) => Array.isArray(day.items) && day.items.length)
 
+const GOV_NAMES = { cairo: 'Cairo', giza: 'Giza', luxor: 'Luxor', aswan: 'Aswan', redsea: 'Red Sea', sinai: 'South Sinai', matrouh: 'Matrouh', fayoum: 'Fayoum', alexandria: 'Alexandria', newvalley: 'New Valley', minya: 'Minya', sohag: 'Sohag', qena: 'Qena', beheira: 'Beheira' }
+
+// What the model is sent. The city chips on the first screen are an older
+// question, so they are left out: the governorates are the destination, and
+// sending both let the model plan a trip nobody asked for.
+function forModel(answers) {
+  const { cities, ...rest } = answers
+  return { ...rest, governorates: (answers.govs || []).map((id) => GOV_NAMES[id] || id) }
+}
+
 export async function requestPlan(answers, onWait) {
-  const remote = await call('/api/plan', { answers }, onWait)
+  const remote = await call('/api/plan', { answers: forModel(answers) }, onWait)
   if (remote && usable(remote.plan)) return { ...fill(remote.plan, answers), source: 'ai' }
   return { ...buildPlan(answers), source: remote && remote.quota ? 'quota' : 'offline' }
 }
