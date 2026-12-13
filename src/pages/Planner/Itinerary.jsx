@@ -37,9 +37,17 @@ function PlaceImage({ place, gov }) {
     return <img src={place.img} alt={place.name} className="aspect-[4/3] w-full object-cover" />
   }
   return (
-    <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 bg-surface-low text-ink-muted">
-      <span className="msym text-[28px]">{place.gem ? 'diamond' : 'place'}</span>
-      <span className="px-3 text-center text-[11px] font-semibold uppercase tracking-wide">{place.area || gov}</span>
+    <div
+      className={
+        'flex aspect-[4/3] w-full flex-col justify-between p-4 ' +
+        (place.gem ? 'bg-gold-container text-on-gold-container' : 'bg-primary-container text-on-primary-container')
+      }
+    >
+      <span className="msym text-[22px]">{place.gem ? 'diamond' : 'place'}</span>
+      <span>
+        <span className="block text-[11px] font-bold uppercase tracking-[0.08em] opacity-80">{place.area || gov}</span>
+        <span className="mt-1 block font-headline text-sm font-semibold leading-5">{place.tag}</span>
+      </span>
     </div>
   )
 }

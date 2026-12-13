@@ -259,15 +259,23 @@ function budget(answers, chosen, days) {
 
 function notes(answers, days, govs) {
   const list = []
+  const month = answers.start ? Number(String(answers.start).slice(5, 7)) : 0
   if (answers.earlyBird !== 'late') list.push('Start the big sites at opening time. By 10 the coach groups arrive and the heat does too.')
-  if (answers.mobility === 'wheelchair') list.push('Tombs and pyramid interiors are stairs and narrow passages. The plan keeps to sites with level ground and says where it does not.')
+  if (month >= 6 && month <= 8) list.push('You are travelling in high summer: put the outdoor sites before 9 and keep the middle of the day indoors.')
+  if (month === 12 || month === 1 || month === 2) list.push('December to February is cool in the morning and dark by six, so plan the last stop of the day early.')
+  if (answers.mobility === 'wheelchair') list.push('Tombs and pyramid interiors are stairs and narrow passages. This plan keeps to level ground, and says where it does not.')
   if (answers.mobility === 'elderly') list.push('Two of these stops have a climb. Take the car to the upper gate where there is one, and skip the interior if the day is hot.')
   if (answers.mobility === 'children') list.push('Children under 6 usually go free at the main sites. Keep one afternoon free for the pool.')
   if (answers.transport === 'public') list.push('Book long-distance tickets a week ahead; the good sleeper cabins sell out first.')
-  if (answers.transport === 'flight') list.push('Domestic flights are cheapest two to three weeks out and the midday ones are the ones that get delayed.')
+  if (answers.transport === 'flight') list.push('Domestic flights are cheapest two to three weeks out, and the midday ones are the ones that get delayed.')
+  if (answers.transport === 'car' && govs.length > 1) list.push('Your driver covers the intercity legs, but the police escort times on the desert roads still decide when you leave.')
   if (govs.length > 1) list.push(`You are crossing ${govs.length} governorates. One travel day each way is realistic, and the plan already carries them.`)
   if (answers.food === 'everyday') list.push('Carry small notes. Most of the good food stops do not take cards.')
-  if (answers.firstVisit === 'first') list.push('The Giza plateau and the Grand Egyptian Museum are the two that need booking ahead.')
+  if (govs.includes('giza') && answers.firstVisit === 'first') list.push('The Giza plateau and the Grand Egyptian Museum are the two here that need booking ahead.')
+  if (govs.includes('luxor')) list.push('In Luxor the Valley of the Kings is the one to be at when it opens; tickets are sold at the gate and the good tombs fill early.')
+  if (govs.includes('aswan')) list.push('Abu Simbel runs as an escorted convoy with a very early start, so book it the day you arrive, not the day you go.')
+  if (govs.includes('sinai') || govs.includes('redsea')) list.push('Reef trips depend on the wind: ask the dive centre the night before rather than booking the morning of.')
+  if (govs.includes('newvalley') || govs.includes('matrouh')) list.push('Desert nights are cold even when the day is hot, and phone signal stops outside the oasis towns.')
   list.push(`Tickets, opening hours and prices change; check each site the week you travel. This is a ${days}-day outline, not a booking.`)
   return list
 }
