@@ -204,6 +204,9 @@ function buildDays(chosen, govs, answers, days) {
       if (place.hours >= 4) break
     }
 
+    if (!items.some((i) => i.kind === 'sight' || i.kind === 'gem' || i.kind === 'food') && n !== 1 && n !== days) {
+      items.push({ time: '10:00', title: 'A free day', note: 'Nothing scheduled. Sleep in, go back to a favourite, or ask the hotel for a local trip.', kind: 'rest', gov })
+    }
     if (n === days) {
       items.push({ time: '14:00', title: 'Transfer out', note: 'Leave the last morning free; the airport run is longer than it looks.', kind: 'move', gov })
     } else if (answers.food !== 'familiar' && !items.some((i) => i.kind === 'food')) {
@@ -212,7 +215,7 @@ function buildDays(chosen, govs, answers, days) {
     }
 
     items.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
-    const primary = items.find((i) => i.kind !== 'move' && i.kind !== 'food')
+    const primary = items.find((i) => i.kind !== 'move' && i.kind !== 'food' && i.kind !== 'rest')
     out.push({
       n,
       date,

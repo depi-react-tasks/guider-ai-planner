@@ -60,17 +60,17 @@ export default function Navbar() {
           {loggedIn ? (
             <Link
               to="/account"
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-primary-ink"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-primary-ink"
             >
               <span className="msym text-[18px]">account_circle</span>
               {firstName || 'My Account'}
             </Link>
           ) : (
             <>
-              <Link to="/login" className="btn-outline px-3.5 py-2">
+              <Link to="/login" className="btn-outline shrink-0 whitespace-nowrap px-3.5 py-2">
                 Log In
               </Link>
-              <Link to="/signup" className="btn-primary px-3.5 py-2">
+              <Link to="/signup" className="btn-primary shrink-0 whitespace-nowrap px-3.5 py-2">
                 Sign Up
               </Link>
             </>

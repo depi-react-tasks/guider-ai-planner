@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Navbar from '../../components/Navbar.jsx'
 import Footer from '../../components/Footer.jsx'
-import TripMap from '../../components/TripMap.jsx'
 import { buildPlan } from '../../lib/planner/engine.js'
 import { loadPlan, savePlan, requestEdit } from '../../lib/planner/client.js'
+import { govName } from '../../lib/planner/places.js'
 
 const shortDate = (iso) => {
   if (!iso) return ''
@@ -15,7 +15,34 @@ const shortDate = (iso) => {
 
 const CHIPS = ['Make it cheaper', 'Add something lesser known', 'Slow it down', 'More local food', 'Change day 2']
 
-const KIND_ICON = { sight: 'account_balance', gem: 'diamond', food: 'restaurant', move: 'directions_car' }
+const KIND_ICON = { sight: 'account_balance', gem: 'diamond', food: 'restaurant', move: 'directions_car', rest: 'spa' }
+
+// Only a photo of the actual place goes on a card. Where there is none, the
+// card says where it is instead of borrowing another monument's picture.
+const SCENE = {
+  Cairo: 'img/hero-cairo-v2.jpg',
+  Giza: 'img/place-giza-v2.jpg',
+  Luxor: 'img/place-karnak-v2.jpg',
+  Aswan: 'img/hero-nubian-v2.jpg',
+  'Red Sea': 'img/place-marsa-alam-v2.jpg',
+  'South Sinai': 'img/place-ras-mohammed-v2.jpg',
+  Matrouh: 'img/hero-siwa-v2.jpg',
+  Fayoum: 'img/gem-fayoum-v2.jpg',
+  Alexandria: 'img/place-alexandria-v2.jpg',
+  'New Valley': 'img/place-white-desert-v2.jpg',
+}
+
+function PlaceImage({ place, gov }) {
+  if (place.img) {
+    return <img src={place.img} alt={place.name} className="aspect-[4/3] w-full object-cover" />
+  }
+  return (
+    <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 bg-surface-low text-ink-muted">
+      <span className="msym text-[28px]">{place.gem ? 'diamond' : 'place'}</span>
+      <span className="px-3 text-center text-[11px] font-semibold uppercase tracking-wide">{place.area || gov}</span>
+    </div>
+  )
+}
 
 export default function Itinerary() {
   const navigate = useNavigate()
@@ -30,6 +57,21 @@ export default function Itinerary() {
   const dateLabel = answers.start && answers.end ? `${shortDate(answers.start)} - ${shortDate(answers.end)}` : 'Dates to be set'
   const gems = useMemo(() => plan.places.filter((p) => p.gem), [plan])
   const day = plan.days.find((d) => d.n === active) || plan.days[0]
+  // Each day belongs to the governorate of its first real stop, counted once,
+  // so the route can never claim more days than the trip has.
+  const route = plan.days.reduce((groups, item) => {
+    const stop = item.items.find((entry) => entry.gov && entry.kind !== 'move')
+    const key = stop ? govName(stop.gov) : 'On the road'
+    const found = groups.find((group) => group.gov === key)
+    const names = item.items.filter((entry) => entry.kind === 'sight' || entry.kind === 'gem').map((entry) => entry.title)
+    if (found) {
+      found.days.push(item.n)
+      found.stops.push(...names)
+    } else {
+      groups.push({ gov: key, days: [item.n], stops: names })
+    }
+    return groups
+  }, [])
 
   const apply = (next) => {
     setPlan(next)
@@ -73,7 +115,11 @@ export default function Itinerary() {
 
         <section className="card grid grid-cols-12 items-center gap-6 p-6">
           <div className="col-span-12 overflow-hidden rounded-lg bg-surface-low md:col-span-4">
-            <img src={plan.places[0] ? plan.places[0].img : 'img/hero-cairo-v2.jpg'} alt="" className="aspect-[4/3] w-full object-cover" />
+            <img
+              src={(plan.places.find((place) => place.img) || {}).img || SCENE[plan.govs[0]] || 'img/hero-nile-v2.jpg'}
+              alt=""
+              className="aspect-[4/3] w-full object-cover"
+            />
           </div>
           <div className="col-span-12 flex flex-col gap-4 md:col-span-8">
             <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -150,7 +196,7 @@ export default function Itinerary() {
               <div className="grid gap-4 sm:grid-cols-3">
                 {plan.places.slice(0, 6).map((place) => (
                   <div key={place.name} className={'overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold/60' : 'border-outline')}>
-                    <img src={place.img} alt="" className="aspect-[4/3] w-full object-cover" />
+                    <PlaceImage place={place} gov={plan.govs[0]} />
                     <div className="flex flex-col gap-1 p-4">
                       <span className={'text-xs font-semibold ' + (place.gem ? 'text-on-gold-container' : 'text-teal')}>{place.tag}</span>
                       <h3 className="font-headline text-base font-bold text-ink">{place.name}</h3>
@@ -182,22 +228,21 @@ export default function Itinerary() {
                 <p className="text-xs text-ink-soft">{plan.budget.note}</p>
               </section>
 
-              {plan.govs.some((gov) => ['Cairo', 'Giza', 'Luxor'].includes(gov)) ? (
-                <TripMap />
-              ) : (
-                <section className="card p-6">
-                  <h2 className="font-headline text-lg font-bold text-ink">Where you will be</h2>
-                  <p className="mt-1 text-xs text-ink-soft">The map on this demo is drawn for Cairo, Giza and Luxor only, so here is the route in words.</p>
-                  <ul className="mt-3 space-y-2 text-sm">
-                    {plan.govs.map((gov) => (
-                      <li key={gov} className="flex items-center justify-between gap-2 border-b border-outline pb-2 last:border-0">
-                        <span className="font-semibold text-ink">{gov}</span>
-                        <span className="text-xs text-ink-soft">{plan.days.filter((d) => d.title.includes(gov)).length} days</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
+              <section className="card p-6">
+                <h2 className="font-headline text-lg font-bold text-ink">Where you will be</h2>
+                <p className="mt-1 text-xs text-ink-soft">The route in order, with the days you spend in each governorate.</p>
+                <ul className="mt-3 flex flex-col gap-3 text-sm">
+                  {route.map((group) => (
+                    <li key={group.gov} className="border-b border-outline pb-3 last:border-0 last:pb-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-ink">{group.gov}</span>
+                        <span className="text-xs text-ink-soft">{group.days.length} {group.days.length === 1 ? 'day' : 'days'}</span>
+                      </div>
+                      {group.stops.length > 0 && <p className="mt-1 text-xs leading-5 text-ink-soft">{group.stops.slice(0, 4).join(' · ')}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </div>
 
             <section className="card p-6">
