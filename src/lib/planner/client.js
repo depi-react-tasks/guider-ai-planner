@@ -12,7 +12,7 @@ const KEY = 'guider_plan_v1'
 
 async function call(path, body, onWait) {
   const controller = new AbortController()
-  const stop = setTimeout(() => controller.abort(), 75000)
+  const stop = setTimeout(() => controller.abort(), 150000)
   const wake = setTimeout(() => onWait && onWait(), 6000)
   try {
     const res = await fetch(`${BASE}${path}`, {
