@@ -1,0 +1,281 @@
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Navbar from '../../components/Navbar.jsx'
+import Footer from '../../components/Footer.jsx'
+import TripMap from '../../components/TripMap.jsx'
+import { buildPlan } from '../../lib/planner/engine.js'
+import { loadPlan, savePlan, requestEdit } from '../../lib/planner/client.js'
+
+const shortDate = (iso) => {
+  if (!iso) return ''
+  const [year, month, day] = String(iso).split('-').map(Number)
+  if (!year || !month || !day) return iso
+  return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+const CHIPS = ['Make it cheaper', 'Add something lesser known', 'Slow it down', 'More local food', 'Change day 2']
+
+const KIND_ICON = { sight: 'account_balance', gem: 'diamond', food: 'restaurant', move: 'directions_car' }
+
+export default function Itinerary() {
+  const navigate = useNavigate()
+  const [plan, setPlan] = useState(() => loadPlan() || buildPlan({ cities: ['Cairo', 'Luxor'], travellers: 2, interests: ['History & Culture'], who: 'couple', budgetLevel: 'mid', tripKind: 'history', govs: [], food: 'some', firstVisit: 'first', pace: 'balanced', mobility: 'none', transport: 'flight', earlyBird: 'early' }))
+  const [active, setActive] = useState(1)
+  const [saved, setSaved] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [reply, setReply] = useState('')
+  const [working, setWorking] = useState(false)
+
+  const answers = plan.answers || {}
+  const dateLabel = answers.start && answers.end ? `${shortDate(answers.start)} - ${shortDate(answers.end)}` : 'Dates to be set'
+  const gems = useMemo(() => plan.places.filter((p) => p.gem), [plan])
+  const day = plan.days.find((d) => d.n === active) || plan.days[0]
+
+  const apply = (next) => {
+    setPlan(next)
+    savePlan(next)
+  }
+
+  const edit = async (instruction) => {
+    const text = (instruction || draft).trim()
+    if (!text || working) return
+    setWorking(true)
+    setReply('')
+    const result = await requestEdit(plan, text)
+    apply(result.plan)
+    setReply(result.reply)
+    setDraft('')
+    setWorking(false)
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-surface">
+      <Navbar />
+      <main className="container-page flex flex-col gap-8 py-10">
+        <section className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-secondary-container px-3 py-1 text-xs font-semibold text-on-secondary-container">
+              <span className="msym text-[15px]">auto_awesome</span>
+              Your Personalized Trip Is Ready!
+            </span>
+            <h1 className="font-headline text-3xl font-bold text-ink md:text-4xl">{plan.title}</h1>
+            <p className="mt-1 max-w-3xl text-sm text-ink-soft">{plan.summary}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => navigate('/planner')} className="inline-flex items-center gap-1.5 rounded border border-outline bg-card px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface-low">
+              <span className="msym text-[18px]">tune</span> Change the answers
+            </button>
+            <button type="button" onClick={() => setSaved(true)} className="inline-flex items-center gap-1.5 rounded bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-ink">
+              <span className="msym text-[18px]">bookmark</span> {saved ? 'Trip Saved' : 'Save Trip'}
+            </button>
+          </div>
+        </section>
+
+        <section className="card grid grid-cols-12 items-center gap-6 p-6">
+          <div className="col-span-12 overflow-hidden rounded-lg bg-surface-low md:col-span-4">
+            <img src={plan.places[0] ? plan.places[0].img : 'img/hero-cairo-v2.jpg'} alt="" className="aspect-[4/3] w-full object-cover" />
+          </div>
+          <div className="col-span-12 flex flex-col gap-4 md:col-span-8">
+            <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              {[
+                ['Destinations', plan.govs.join(' · '), false],
+                ['Dates', dateLabel, false],
+                ['Travellers', `${answers.travellers || 2}`, false],
+                ['Est. Budget', plan.budget.total, true],
+              ].map(([label, value, gold]) => (
+                <div key={label}>
+                  <dt className="text-xs font-semibold text-ink-soft">{label}</dt>
+                  <dd className={'font-headline text-base font-bold ' + (gold ? 'text-gold' : 'text-ink')}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="flex items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-xs text-ink-soft">
+              <span className="msym text-[15px] text-teal">{plan.source === 'ai' ? 'bolt' : 'offline_bolt'}</span>
+              {plan.source === 'ai'
+                ? 'Built by the AI from your answers. Nothing here is booked.'
+                : 'Built from your answers by the planner’s offline rules. Nothing here is booked.'}
+            </p>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-12 items-start gap-8">
+          <div className="col-span-12 flex flex-col gap-8 lg:col-span-8">
+            <section className="card p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-headline text-xl font-bold text-ink">Daily Schedule</h2>
+                <div className="flex flex-wrap items-center gap-1">
+                  {plan.days.map((item) => (
+                    <button
+                      key={item.n}
+                      type="button"
+                      onClick={() => setActive(item.n)}
+                      className={
+                        active === item.n
+                          ? 'rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground'
+                          : 'rounded-full bg-surface-low px-3 py-1.5 text-xs font-semibold text-ink hover:bg-muted'
+                      }
+                    >
+                      Day {item.n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-4 flex flex-col gap-3 border-t border-outline pt-4">
+                <div>
+                  <h3 className="text-base font-bold text-ink">Day {day.n} — {day.title}{day.date ? ` · ${shortDate(day.date)}` : ''}</h3>
+                  <ul className="mt-3 space-y-3 text-sm">
+                    {day.items.map((item, index) => (
+                      <li key={`${item.time}-${index}`} className="flex gap-3">
+                        <span className="w-12 shrink-0 font-semibold tabular-nums text-primary-ink">{item.time}</span>
+                        <span className="flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+                            <span className={'msym text-[16px] ' + (item.kind === 'gem' ? 'text-gold' : 'text-teal')}>{KIND_ICON[item.kind] || 'place'}</span>
+                            {item.title}
+                            {item.kind === 'gem' && <span className="rounded-full bg-gold-container px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-on-gold-container">Lesser known</span>}
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-5 text-ink-soft">{item.note}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <section className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-headline text-xl font-bold text-ink">Places picked for you</h2>
+                <span className="text-xs text-ink-soft">{gems.length} lesser-known {gems.length === 1 ? 'place' : 'places'} included</span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {plan.places.slice(0, 6).map((place) => (
+                  <div key={place.name} className={'overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold/60' : 'border-outline')}>
+                    <img src={place.img} alt="" className="aspect-[4/3] w-full object-cover" />
+                    <div className="flex flex-col gap-1 p-4">
+                      <span className={'text-xs font-semibold ' + (place.gem ? 'text-on-gold-container' : 'text-teal')}>{place.tag}</span>
+                      <h3 className="font-headline text-base font-bold text-ink">{place.name}</h3>
+                      <p className="text-xs leading-5 text-ink-soft">{place.why}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              <section className="card flex flex-col gap-4 p-6">
+                <div>
+                  <h2 className="font-headline text-lg font-bold text-ink">Estimated Budget</h2>
+                  <p className="text-xs text-ink-soft">For {answers.travellers || 2} travellers, {plan.days.length} days.</p>
+                </div>
+                <dl className="flex flex-col gap-2 text-sm">
+                  {plan.budget.lines.map((line) => (
+                    <div key={line.label} className="flex justify-between gap-2">
+                      <dt className="text-ink-soft">{line.label}</dt>
+                      <dd className="font-medium tabular-nums text-ink">{line.amount}</dd>
+                    </div>
+                  ))}
+                  <div className="flex justify-between gap-2 border-t border-outline pt-2 font-headline text-base font-bold text-primary-ink">
+                    <dt>Estimated Total</dt>
+                    <dd className="tabular-nums">{plan.budget.total} ({plan.budget.perPerson} / person)</dd>
+                  </div>
+                </dl>
+                <p className="text-xs text-ink-soft">{plan.budget.note}</p>
+              </section>
+
+              {plan.govs.some((gov) => ['Cairo', 'Giza', 'Luxor'].includes(gov)) ? (
+                <TripMap />
+              ) : (
+                <section className="card p-6">
+                  <h2 className="font-headline text-lg font-bold text-ink">Where you will be</h2>
+                  <p className="mt-1 text-xs text-ink-soft">The map on this demo is drawn for Cairo, Giza and Luxor only, so here is the route in words.</p>
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {plan.govs.map((gov) => (
+                      <li key={gov} className="flex items-center justify-between gap-2 border-b border-outline pb-2 last:border-0">
+                        <span className="font-semibold text-ink">{gov}</span>
+                        <span className="text-xs text-ink-soft">{plan.days.filter((d) => d.title.includes(gov)).length} days</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+
+            <section className="card p-6">
+              <h2 className="font-headline text-lg font-bold text-ink">Before you go</h2>
+              <ul className="mt-3 space-y-2 text-sm text-ink-soft">
+                {plan.notes.map((note) => (
+                  <li key={note} className="flex gap-2"><span className="msym text-[16px] text-teal">info</span>{note}</li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          <aside className="col-span-12 lg:col-span-4">
+            <div id="trip-assistant" className="sticky top-24 flex flex-col overflow-hidden rounded-xl border border-teal/40 bg-card shadow-[var(--shadow-card)]">
+              <div className="flex items-center justify-between gap-2 bg-primary px-4 py-3 text-primary-foreground">
+                <div className="flex items-center gap-2">
+                  <span className="msym text-[18px] text-gold">auto_awesome</span>
+                  <h2 className="font-headline text-sm font-bold">Change anything</h2>
+                </div>
+                <span className="rounded-full bg-teal px-2 py-0.5 text-[11px] font-semibold text-white">Context active</span>
+              </div>
+              <div className="flex flex-col gap-3 bg-surface px-4 py-4">
+                <p className="text-xs text-ink-soft">Tell the planner what to change and it reworks the plan itself, not just the chat.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {CHIPS.map((chip) => (
+                    <button key={chip} type="button" onClick={() => edit(chip)} disabled={working} className="rounded-full border border-outline bg-card px-2.5 py-1 text-[11px] font-semibold text-ink-soft hover:border-primary hover:text-primary disabled:opacity-50">
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                      event.preventDefault()
+                      edit()
+                    }
+                  }}
+                  rows={2}
+                  placeholder="e.g. keep day 3 but end it somewhere quiet"
+                  className="input text-sm"
+                />
+                <button type="button" onClick={() => edit()} disabled={working} className="btn-primary justify-center text-sm">
+                  {working ? 'Reworking…' : 'Update the plan'}
+                </button>
+                {reply && (
+                  <p className="rounded-lg border border-teal/30 bg-secondary-container px-3 py-2 text-xs text-on-secondary-container">{reply}</p>
+                )}
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <section className="card flex flex-wrap items-center justify-between gap-4 border border-outline p-6">
+          <div>
+            <h2 className="font-headline text-xl font-bold text-ink">Happy with this plan?</h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              Turn it into a booking request. We carry over {plan.govs.join(' and ')}, {dateLabel} and {answers.travellers || 2} travellers, and you only add your contact details.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => navigate('/planner')} className="inline-flex items-center gap-1.5 rounded border border-outline bg-card px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface-low">
+              <span className="msym text-[18px]">tune</span> Change the plan
+            </button>
+            <button type="button" onClick={() => navigate(`/planner/book?cities=${encodeURIComponent(plan.govs.join(','))}&start=${answers.start || ''}&end=${answers.end || ''}&travellers=${answers.travellers || 2}`)} className="btn-primary">
+              <span className="msym text-[18px]">check_circle</span> Yes, I want this trip
+            </button>
+          </div>
+        </section>
+      </main>
+
+      {saved && (
+        <div className="fixed bottom-6 right-6 z-50 rounded-md bg-success px-4 py-3 text-sm font-semibold text-white shadow-lg">
+          Your trip has been saved successfully!
+        </div>
+      )}
+      <Footer />
+    </div>
+  )
+}
