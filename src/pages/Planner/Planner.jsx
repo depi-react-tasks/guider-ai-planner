@@ -96,6 +96,7 @@ export default function Planner() {
   })
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
+  const [waking, setWaking] = useState(false)
 
   const set = (key, value) => setAnswers((prev) => ({ ...prev, [key]: value }))
   const toggleCity = (city) => setAnswers((prev) => ({ ...prev, cities: prev.cities.includes(city) ? prev.cities.filter((item) => item !== city) : [...prev.cities, city] }))
@@ -134,8 +135,10 @@ export default function Planner() {
       return
     }
     setWorking(true)
-    const plan = await requestPlan(answers)
+    setWaking(false)
+    const plan = await requestPlan(answers, () => setWaking(true))
     savePlan(plan)
+    setWaking(false)
     setWorking(false)
     navigate('/planner/itinerary')
   }
@@ -288,7 +291,7 @@ export default function Planner() {
               <button type="button" onClick={next} className="btn-primary flex-1 justify-center sm:flex-none" disabled={working}>
                 {working ? (
                   <>
-                    <span className="msym animate-spin text-[18px]">progress_activity</span> Building your plan…
+                    <span className="msym animate-spin text-[18px]">progress_activity</span> {waking ? 'Waking the AI, up to a minute…' : 'Building your plan…'}
                   </>
                 ) : step < 4 ? (
                   <>

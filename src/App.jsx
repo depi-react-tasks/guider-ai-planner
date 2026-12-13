@@ -23,6 +23,7 @@ import Login from './pages/auth/Login.jsx'
 import Signup from './pages/auth/Signup.jsx'
 import ForgotPassword from './pages/auth/ForgotPassword.jsx'
 import { useAuth } from './lib/auth.jsx'
+import AssistantWidget from './components/AssistantWidget.jsx'
 
 // Guests browse everything: the home page is the entry point, not the login
 // screen (Guider — Auth Redirect & Navigation States). Only the account pages
@@ -39,6 +40,7 @@ function RequireAuth({ children }) {
 
 export default function App() {
   return (
+    <>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/home" element={<Home />} />
@@ -66,5 +68,7 @@ export default function App() {
       <Route path="/about" element={<About />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    <AssistantWidget />
+    </>
   )
 }

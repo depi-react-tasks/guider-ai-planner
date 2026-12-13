@@ -1,14 +1,19 @@
-// Talks to the planner server when one is configured, and to the offline
-// engine when there is not. The page never waits on the network to work.
+// Talks to the planner service and falls back to the offline engine.
+//
+// The deployed page uses the same service as the chatbot, which has the model
+// key in its environment. On the free tier it sleeps when nobody uses it, so
+// the first request can take most of a minute: the caller is told to show a
+// "waking" note after a few seconds, and the offline engine answers if the
+// service stays asleep, is over its daily quota, or is unreachable.
 import { buildPlan, editPlan } from './engine.js'
 
-const BASE = (import.meta.env.VITE_PLANNER_API || '').replace(/\/$/, '')
+const BASE = (import.meta.env.VITE_PLANNER_API || 'https://guider-chatbot.onrender.com').replace(/\/$/, '')
 const KEY = 'guider_plan_v1'
 
-async function call(path, body) {
-  if (!BASE) return null
+async function call(path, body, onWait) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 20000)
+  const stop = setTimeout(() => controller.abort(), 75000)
+  const wake = setTimeout(() => onWait && onWait(), 6000)
   try {
     const res = await fetch(`${BASE}${path}`, {
       method: 'POST',
@@ -16,29 +21,80 @@ async function call(path, body) {
       body: JSON.stringify(body),
       signal: controller.signal,
     })
+    if (res.status === 429) return { quota: true }
     if (!res.ok) return null
     return await res.json()
   } catch {
     return null
   } finally {
-    clearTimeout(timer)
+    clearTimeout(stop)
+    clearTimeout(wake)
   }
 }
 
-export async function requestPlan(answers) {
-  const remote = await call('/api/plan', { answers })
-  if (remote && remote.plan && Array.isArray(remote.plan.days) && remote.plan.days.length) {
-    return { ...remote.plan, source: remote.source || 'ai' }
+// A model answer is used only if it has the bones of a plan, and it is then
+// filled in with the things the page needs that the model was not asked for:
+// the answers, the dates, the governorate of each day, and image fallbacks.
+function fill(plan, answers = {}) {
+  const govs = (answers.govs || []).length ? answers.govs : []
+  const govNames = { cairo: 'Cairo', giza: 'Giza', luxor: 'Luxor', aswan: 'Aswan', redsea: 'Red Sea', sinai: 'South Sinai', matrouh: 'Matrouh', fayoum: 'Fayoum', alexandria: 'Alexandria', newvalley: 'New Valley', minya: 'Minya', sohag: 'Sohag', qena: 'Qena', beheira: 'Beheira' }
+  const days = (plan.days || []).map((day, index) => {
+    const named = govs.find((id) => String(day.title || '').toLowerCase().includes((govNames[id] || id).toLowerCase()))
+    const gov = day.gov || named || govs[Math.min(govs.length - 1, Math.floor((index * govs.length) / Math.max(1, (plan.days || []).length)))] || ''
+    return {
+      n: Number(day.n) || index + 1,
+      date: day.date || (answers.start ? new Date(new Date(`${answers.start}T00:00:00`).getTime() + index * 86400000).toLocaleDateString('en-CA') : ''),
+      title: String(day.title || `Day ${index + 1}`),
+      items: (day.items || []).map((item) => ({
+        time: String(item.time || ''),
+        title: String(item.title || ''),
+        note: String(item.note || ''),
+        kind: ['sight', 'gem', 'food', 'move', 'rest'].includes(item.kind) ? item.kind : 'sight',
+        gem: Boolean(item.gem) || item.kind === 'gem',
+        gov,
+      })),
+    }
+  })
+  const places = (plan.places || []).map((place) => ({
+    name: String(place.name || ''),
+    area: String(place.area || ''),
+    tag: String(place.tag || (place.gem ? 'Lesser known' : 'Worth seeing')),
+    why: String(place.why || ''),
+    gem: Boolean(place.gem),
+    img: place.img || '',
+  }))
+  const total = plan.budget && plan.budget.total ? String(plan.budget.total) : 'estimate only'
+  return {
+    title: String(plan.title || 'Your trip'),
+    summary: String(plan.summary || ''),
+    govs: govs.length ? govs.map((id) => govNames[id] || id) : places.map((p) => p.area).filter(Boolean).slice(0, 2),
+    days,
+    places,
+    budget: {
+      currency: (plan.budget && plan.budget.currency) || answers.currency || 'USD',
+      total,
+      perPerson: (plan.budget && plan.budget.perPerson) || '',
+      lines: ((plan.budget && plan.budget.lines) || []).map((line) => ({ label: String(line.label || ''), amount: String(line.amount || '') })),
+      note: (plan.budget && plan.budget.note) || 'Estimates for planning only, not quotes.',
+    },
+    notes: (plan.notes || []).map(String),
+    answers,
   }
-  return buildPlan(answers)
 }
 
-export async function requestEdit(plan, instruction) {
-  const remote = await call('/api/plan/edit', { plan, instruction })
-  if (remote && remote.plan && Array.isArray(remote.plan.days) && remote.plan.days.length) {
-    return { plan: { ...remote.plan, source: remote.source || 'ai' }, reply: remote.reply || 'Updated.' }
-  }
-  return editPlan(plan, instruction)
+const usable = (plan) => plan && Array.isArray(plan.days) && plan.days.length && plan.days.every((day) => Array.isArray(day.items) && day.items.length)
+
+export async function requestPlan(answers, onWait) {
+  const remote = await call('/api/plan', { answers }, onWait)
+  if (remote && usable(remote.plan)) return { ...fill(remote.plan, answers), source: 'ai' }
+  return { ...buildPlan(answers), source: remote && remote.quota ? 'quota' : 'offline' }
+}
+
+export async function requestEdit(plan, instruction, onWait) {
+  const remote = await call('/api/plan/edit', { plan, instruction }, onWait)
+  if (remote && usable(remote.plan)) return { plan: { ...fill(remote.plan, plan.answers || {}), source: 'ai' }, reply: remote.reply || 'Updated.' }
+  const local = editPlan(plan, instruction)
+  return { plan: { ...local.plan, source: remote && remote.quota ? 'quota' : 'offline' }, reply: local.reply }
 }
 
 export function savePlan(plan) {
@@ -58,4 +114,4 @@ export function loadPlan() {
   }
 }
 
-export const plannerOnline = Boolean(BASE)
+export const plannerService = BASE

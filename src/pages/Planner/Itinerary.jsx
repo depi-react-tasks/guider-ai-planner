@@ -52,6 +52,7 @@ export default function Itinerary() {
   const [draft, setDraft] = useState('')
   const [reply, setReply] = useState('')
   const [working, setWorking] = useState(false)
+  const [waking, setWaking] = useState(false)
 
   const answers = plan.answers || {}
   const dateLabel = answers.start && answers.end ? `${shortDate(answers.start)} - ${shortDate(answers.end)}` : 'Dates to be set'
@@ -83,7 +84,8 @@ export default function Itinerary() {
     if (!text || working) return
     setWorking(true)
     setReply('')
-    const result = await requestEdit(plan, text)
+    setWaking(false)
+    const result = await requestEdit(plan, text, () => setWaking(true))
     apply(result.plan)
     setReply(result.reply)
     setDraft('')
@@ -139,7 +141,9 @@ export default function Itinerary() {
               <span className="msym text-[15px] text-teal">{plan.source === 'ai' ? 'bolt' : 'offline_bolt'}</span>
               {plan.source === 'ai'
                 ? 'Built by the AI from your answers. Nothing here is booked.'
-                : 'Built from your answers by the planner’s offline rules. Nothing here is booked.'}
+                : plan.source === 'quota'
+                  ? 'The AI has used its daily allowance, so this plan came from the planner’s own rules. Nothing here is booked.'
+                  : 'Built from your answers by the planner’s offline rules. Nothing here is booked.'}
             </p>
           </div>
         </section>
@@ -287,7 +291,7 @@ export default function Itinerary() {
                   className="input text-sm"
                 />
                 <button type="button" onClick={() => edit()} disabled={working} className="btn-primary justify-center text-sm">
-                  {working ? 'Reworking…' : 'Update the plan'}
+                  {working ? (waking ? 'Waking the AI…' : 'Reworking…') : 'Update the plan'}
                 </button>
                 {reply && (
                   <p className="rounded-lg border border-teal/30 bg-secondary-container px-3 py-2 text-xs text-on-secondary-container">{reply}</p>
