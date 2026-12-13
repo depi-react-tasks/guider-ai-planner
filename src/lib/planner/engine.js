@@ -284,7 +284,8 @@ export function buildPlan(answers = {}) {
   const wanted = Math.min(PLACES.length, days * (ITEMS[answers.pace] || 3) - 1)
   const chosen = pick(answers, govs, wanted)
   const planDays = buildDays(chosen, govs, answers, days)
-  const gems = chosen.filter((p) => p.gem)
+  const shown = chosen.slice(0, 6)
+  const gems = shown.filter((p) => p.gem)
   const govLabel = govs.map(govName).join(' and ')
   return {
     source: 'offline',
@@ -292,7 +293,7 @@ export function buildPlan(answers = {}) {
     summary: `A ${days}-day route through ${govLabel} ${WHO[answers.who] || 'for your group'}, built around ${TITLES[answers.tripKind] || 'what you picked'}. ${gems.length ? `It includes ${gems.length === 1 ? 'one place' : `${gems.length} places`} most visitors never reach.` : ''}`.trim(),
     govs: govs.map(govName),
     days: planDays,
-    places: chosen.slice(0, 6).map((p) => ({
+    places: shown.map((p) => ({
       name: p.name,
       area: p.area,
       tag: p.gem ? 'Lesser known' : p.tags[0],
