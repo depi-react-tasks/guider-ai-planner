@@ -39,17 +39,30 @@ function PlaceCard({ place, gov }) {
   const [failed, setFailed] = useState(false)
   const hasPhoto = Boolean(place.img) && !failed
   return (
-    <div className={'flex flex-col overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold/60' : 'border-outline')}>
+    <div className={'flex h-fit flex-col overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold' : 'border-outline')}>
       {hasPhoto ? (
-        <img src={place.img} alt={place.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="aspect-[4/3] w-full object-cover" />
+        <div className="relative">
+          <img src={place.img} alt={place.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="aspect-[4/3] w-full object-cover" />
+          {place.gem && (
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-gold px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-gold">
+              <span className="msym text-[13px]">diamond</span> Lesser known
+            </span>
+          )}
+        </div>
       ) : (
-        <div className={'flex items-center justify-between px-4 py-3 ' + (place.gem ? 'bg-gold-container text-on-gold-container' : 'bg-primary-container text-on-primary-container')}>
+        <div className={'flex items-center justify-between gap-2 px-4 py-3 ' + (place.gem ? 'bg-gold-container text-on-gold-container' : 'bg-primary-container text-on-primary-container')}>
           <span className="text-[11px] font-bold uppercase tracking-[0.08em]">{place.area || gov}</span>
           <span className="msym text-[18px]">{place.gem ? 'diamond' : 'place'}</span>
         </div>
       )}
       <div className="flex flex-col gap-1 p-4">
-        <span className={'text-xs font-semibold ' + (place.gem ? 'text-on-gold-container' : 'text-teal')}>{place.tag}</span>
+        {place.gem ? (
+          <span className="inline-flex w-fit items-center gap-1 rounded-full bg-gold-container px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-on-gold-container">
+            <span className="msym text-[13px]">diamond</span> Lesser known
+          </span>
+        ) : (
+          <span className="text-xs font-semibold text-teal">{place.tag}</span>
+        )}
         <h3 className="font-headline text-base font-bold text-ink">{place.name}</h3>
         <p className="text-xs leading-5 text-ink-soft">{place.why}</p>
       </div>
@@ -69,7 +82,8 @@ export default function Itinerary() {
 
   const answers = plan.answers || {}
   const dateLabel = answers.start && answers.end ? `${shortDate(answers.start)} - ${shortDate(answers.end)}` : 'Dates to be set'
-  const gems = useMemo(() => plan.places.filter((p) => p.gem), [plan])
+  const shownPlaces = plan.places.slice(0, 6)
+  const gems = useMemo(() => shownPlaces.filter((p) => p.gem), [plan])
   const day = plan.days.find((d) => d.n === active) || plan.days[0]
   // Each day belongs to the governorate of its first real stop, counted once,
   // so the route can never claim more days than the trip has.
@@ -212,8 +226,8 @@ export default function Itinerary() {
                 <h2 className="font-headline text-xl font-bold text-ink">Places picked for you</h2>
                 <span className="text-xs text-ink-soft">{gems.length} lesser-known {gems.length === 1 ? 'place' : 'places'} included</span>
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                {plan.places.slice(0, 6).map((place) => (
+              <div className="grid items-start gap-4 sm:grid-cols-3">
+                {shownPlaces.map((place) => (
                   <PlaceCard key={place.name} place={place} gov={plan.govs[0]} />
                 ))}
               </div>
