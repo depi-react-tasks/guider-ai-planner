@@ -91,12 +91,26 @@ function fill(plan, answers = {}) {
     const gem = entry.gem || Boolean(fromPlan && fromPlan.gem) || Boolean(pool && pool.gem)
     return {
       name: entry.title,
-      area: (fromPlan && fromPlan.area) || (pool && pool.area) || '',
+      // the area is the place's own, never a fallback to the first governorate
+      // of the trip: that is how Aswan places were being labelled Luxor
+      area: (fromPlan && fromPlan.area) || (pool && pool.area) || govNames[entry.gov] || '',
+      gov: govNames[entry.gov] || '',
       tag: (fromPlan && fromPlan.tag) || (pool && pool.tags && pool.tags[0]) || (gem ? 'Lesser known' : 'Worth seeing'),
       why: (fromPlan && fromPlan.why) || (pool && pool.why) || '',
       gem,
       img: (pool && pool.img) || '',
     }
+  })
+
+  // two places with almost the same name are told apart by their governorate
+  const counts = {}
+  places.forEach((place) => {
+    const key = norm(place.name).split(' ').slice(0, 3).join(' ')
+    counts[key] = (counts[key] || 0) + 1
+  })
+  places.forEach((place) => {
+    const key = norm(place.name).split(' ').slice(0, 3).join(' ')
+    if (counts[key] > 1 && place.gov && !place.name.includes('(')) place.name = `${place.name} (${place.gov})`
   })
 
   const total = plan.budget && plan.budget.total ? String(plan.budget.total) : 'estimate only'

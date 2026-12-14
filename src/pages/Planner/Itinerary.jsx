@@ -39,10 +39,10 @@ function PlaceCard({ place, gov }) {
   const [failed, setFailed] = useState(false)
   const hasPhoto = Boolean(place.img) && !failed
   return (
-    <div className={'flex h-fit flex-col overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold' : 'border-outline')}>
+    <div className={'flex h-full flex-col overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold' : 'border-outline')}>
       {hasPhoto ? (
         <div className="relative">
-          <img src={place.img} alt={place.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-32 w-full object-cover" />
+          <img src={place.img} alt={place.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-24 w-full shrink-0 object-cover" />
           {place.gem && (
             <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-gold px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-gold">
               <span className="msym text-[13px]">diamond</span> Lesser known
@@ -51,7 +51,7 @@ function PlaceCard({ place, gov }) {
         </div>
       ) : (
         <div className={'flex items-center justify-between gap-2 px-4 py-3 ' + (place.gem ? 'bg-gold-container text-on-gold-container' : 'bg-primary-container text-on-primary-container')}>
-          <span className="text-[11px] font-bold uppercase tracking-[0.08em]">{place.area || gov}</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.08em]">{place.area || gov || 'Egypt'}</span>
           <span className="msym text-[18px]">{place.gem ? 'diamond' : 'place'}</span>
         </div>
       )}
@@ -64,7 +64,7 @@ function PlaceCard({ place, gov }) {
           <span className="text-xs font-semibold text-teal">{place.tag}</span>
         )}
         <h3 className="font-headline text-base font-bold text-ink">{place.name}</h3>
-        <p className="text-xs leading-5 text-ink-soft">{place.why}</p>
+        <p className="line-clamp-3 text-xs leading-5 text-ink-soft">{place.why}</p>
       </div>
     </div>
   )
@@ -226,7 +226,7 @@ export default function Itinerary() {
                 <h2 className="font-headline text-xl font-bold text-ink">Places picked for you</h2>
                 <span className="text-xs text-ink-soft">{gems.length} lesser-known {gems.length === 1 ? 'place' : 'places'} included</span>
               </div>
-              <div className="grid items-start gap-4 sm:grid-cols-3">
+              <div className="grid auto-rows-fr items-stretch gap-4 sm:grid-cols-3">
                 {shownPlaces.map((place) => (
                   <PlaceCard key={place.name} place={place} gov={plan.govs[0]} />
                 ))}
