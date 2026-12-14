@@ -132,7 +132,15 @@ function forModel(answers) {
 
 export async function requestPlan(answers, onWait) {
   const remote = await call('/api/plan', { answers: forModel(answers) }, onWait)
-  if (remote && usable(remote.plan)) return { ...fill(remote.plan, answers), source: 'ai' }
+  if (remote && usable(remote.plan)) {
+    const plan = fill(remote.plan, answers)
+    // a plan that covers half the trip, or recommends two places, is not a
+    // plan: the offline engine answers instead of showing something thin
+    const expected = dayCount(answers.start, answers.end)
+    if (plan.days.length >= Math.max(2, expected - 1) && plan.places.length >= 3) {
+      return { ...plan, source: 'ai' }
+    }
+  }
   // the offline plan goes through the same reconciliation, so the cards, the
   // route and the schedule agree there too
   return { ...fill(buildPlan(answers), answers), source: remote && remote.quota ? 'quota' : 'offline' }
