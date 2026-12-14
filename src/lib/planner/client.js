@@ -5,7 +5,7 @@
 // the first request can take most of a minute: the caller is told to show a
 // "waking" note after a few seconds, and the offline engine answers if the
 // service stays asleep, is over its daily quota, or is unreachable.
-import { buildPlan, editPlan } from './engine.js'
+import { buildPlan, editPlan, dayCount } from './engine.js'
 
 const BASE = (import.meta.env.VITE_PLANNER_API || 'https://guider-chatbot.onrender.com').replace(/\/$/, '')
 const KEY = 'guider_plan_v1'
@@ -91,7 +91,7 @@ const GOV_NAMES = { cairo: 'Cairo', giza: 'Giza', luxor: 'Luxor', aswan: 'Aswan'
 // sending both let the model plan a trip nobody asked for.
 function forModel(answers) {
   const { cities, ...rest } = answers
-  return { ...rest, governorates: (answers.govs || []).map((id) => GOV_NAMES[id] || id) }
+  return { ...rest, governorates: (answers.govs || []).map((id) => GOV_NAMES[id] || id), days: dayCount(answers.start, answers.end) }
 }
 
 export async function requestPlan(answers, onWait) {
