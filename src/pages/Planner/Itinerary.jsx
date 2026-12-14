@@ -74,6 +74,7 @@ export default function Itinerary() {
   const navigate = useNavigate()
   const [plan, setPlan] = useState(() => loadPlan() || buildPlan({ cities: ['Cairo', 'Luxor'], travellers: 2, interests: ['History & Culture'], who: 'couple', budgetLevel: 'mid', tripKind: 'history', govs: [], food: 'some', firstVisit: 'first', pace: 'balanced', mobility: 'none', transport: 'flight', earlyBird: 'early' }))
   const [active, setActive] = useState(1)
+  const [showAllPlaces, setShowAllPlaces] = useState(true)
   const [saved, setSaved] = useState(false)
   const [draft, setDraft] = useState('')
   const [reply, setReply] = useState('')
@@ -82,8 +83,28 @@ export default function Itinerary() {
 
   const answers = plan.answers || {}
   const dateLabel = answers.start && answers.end ? `${shortDate(answers.start)} - ${shortDate(answers.end)}` : 'Dates to be set'
-  const shownPlaces = plan.places
-  const gems = useMemo(() => shownPlaces.filter((p) => p.gem), [plan])
+  // The places section follows the day tabs. "All places" shows the whole
+  // trip; picking a day shows that day's stops in the order the day visits
+  // them, and the lesser-known count describes whichever set is on screen.
+  const dayPlaceNames = day.items
+    .filter((item) => item.kind === 'sight' || item.kind === 'gem')
+    .map((item) => item.title.toLowerCase().trim())
+  const shownPlaces = showAllPlaces
+    ? plan.places
+    : dayPlaceNames
+        .map((name) => plan.places.find((place) => place.name.toLowerCase().trim() === name || place.name.toLowerCase().includes(name) || name.includes(place.name.toLowerCase().trim())))
+        .filter(Boolean)
+  const gems = useMemo(() => shownPlaces.filter((p) => p.gem), [plan, showAllPlaces, active])
+
+  // the hero follows the day too, when that day's first stop has a photograph
+  const heroPhoto = (() => {
+    if (!showAllPlaces) {
+      const first = day.items.find((item) => item.img || item.kind === 'sight' || item.kind === 'gem')
+      const card = first && plan.places.find((place) => place.name.toLowerCase().trim() === first.title.toLowerCase().trim())
+      if (card && card.img) return card.img
+    }
+    return (plan.places.find((place) => place.img) || {}).img || SCENE[plan.govs[0]] || 'img/hero-nile-v2.jpg'
+  })()
   const day = plan.days.find((d) => d.n === active) || plan.days[0]
   // Each day belongs to the governorate of its first real stop, counted once,
   // so the route can never claim more days than the trip has.
@@ -145,7 +166,7 @@ export default function Itinerary() {
         <section className="card grid grid-cols-12 items-center gap-6 p-6">
           <div className="col-span-12 overflow-hidden rounded-lg bg-surface-low md:col-span-4">
             <img
-              src={(plan.places.find((place) => place.img) || {}).img || SCENE[plan.govs[0]] || 'img/hero-nile-v2.jpg'}
+              src={heroPhoto}
               alt=""
               decoding="async"
               onError={(event) => { event.currentTarget.style.display = 'none' }}
@@ -187,9 +208,9 @@ export default function Itinerary() {
                     <button
                       key={item.n}
                       type="button"
-                      onClick={() => setActive(item.n)}
+                      onClick={() => { setActive(item.n); setShowAllPlaces(false) }}
                       className={
-                        active === item.n
+                        active === item.n && !showAllPlaces
                           ? 'rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground'
                           : 'rounded-full bg-surface-low px-3 py-1.5 text-xs font-semibold text-ink hover:bg-muted'
                       }
@@ -197,6 +218,17 @@ export default function Itinerary() {
                       Day {item.n}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPlaces(true)}
+                    className={
+                      showAllPlaces
+                        ? 'rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground'
+                        : 'rounded-full border border-outline px-3 py-1.5 text-xs font-semibold text-ink hover:bg-muted'
+                    }
+                  >
+                    All places
+                  </button>
                 </div>
               </div>
               <div className="mt-4 flex flex-col gap-3 border-t border-outline pt-4">
@@ -223,13 +255,25 @@ export default function Itinerary() {
 
             <section className="flex flex-col gap-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-headline text-xl font-bold text-ink">Places picked for you</h2>
-                <span className="text-xs text-ink-soft">{gems.length} lesser-known {gems.length === 1 ? 'place' : 'places'} included</span>
+                <h2 className="font-headline text-xl font-bold text-ink">{showAllPlaces ? 'Places picked for you' : `Day ${day.n} places`}</h2>
+                <span className="text-xs text-ink-soft">
+                  {gems.length} lesser-known {gems.length === 1 ? 'place' : 'places'} {showAllPlaces ? 'on this trip' : 'today'}
+                </span>
               </div>
               <div className="grid auto-rows-fr items-stretch gap-4 sm:grid-cols-3">
                 {shownPlaces.map((place) => (
                   <PlaceCard key={place.name} place={place} gov={plan.govs[0]} />
                 ))}
+                {!showAllPlaces && shownPlaces.length < 3 && (
+                  <div className="flex flex-col justify-center gap-1 rounded-lg border border-dashed border-outline bg-surface-low p-4 text-xs text-ink-soft">
+                    <span className="font-semibold text-ink">{shownPlaces.length === 0 ? 'A travel day' : 'A short day on purpose'}</span>
+                    <span>
+                      {shownPlaces.length === 0
+                        ? 'Nothing is booked today. Ask the planner to add something if you would rather not have a free day.'
+                        : 'The rest of the day is yours: the plan keeps the mornings full and the afternoons open.'}
+                    </span>
+                  </div>
+                )}
               </div>
             </section>
 
