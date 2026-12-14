@@ -60,8 +60,19 @@ function fill(plan, answers = {}) {
   // true photograph of, matched by name against the pool
   const photo = (name) => {
     const wanted = String(name || '').toLowerCase().trim()
-    const hit = PLACES.find((item) => item.img && item.name.toLowerCase().trim() === wanted)
-    return hit ? hit.img : ''
+    if (!wanted) return ''
+    const withPhoto = PLACES.filter((item) => item.img)
+    const exact = withPhoto.find((item) => item.name.toLowerCase().trim() === wanted)
+    if (exact) return exact.img
+    // "Karnak Temple" should still find "Karnak", but only on a whole-word
+    // match, so one monument never borrows another's photograph
+    const loose = withPhoto
+      .filter((item) => {
+        const pool = item.name.toLowerCase().trim()
+        return wanted === pool || wanted.startsWith(pool + ' ') || pool.startsWith(wanted + ' ')
+      })
+      .sort((a, b) => b.name.length - a.name.length)[0]
+    return loose ? loose.img : ''
   }
   const places = (plan.places || []).map((place) => ({
     name: String(place.name || ''),

@@ -32,34 +32,27 @@ const SCENE = {
   'New Valley': 'img/place-white-desert-v2.jpg',
 }
 
-function PlaceImage({ place, gov }) {
+// A place card is either a photograph with its text under it, or a text card
+// in the team palette. A place with no true photograph gets no empty frame:
+// the text is the card.
+function PlaceCard({ place, gov }) {
   const [failed, setFailed] = useState(false)
-  if (place.img && !failed) {
-    return (
-      <img
-        src={place.img}
-        alt={place.name}
-        loading="lazy"
-        decoding="async"
-        onError={() => setFailed(true)}
-        className="aspect-[4/3] w-full object-cover"
-      />
-    )
-  }
-  // No photograph, or one that did not arrive: the card carries the text
-  // instead of a broken frame.
+  const hasPhoto = Boolean(place.img) && !failed
   return (
-    <div
-      className={
-        'flex aspect-[4/3] w-full flex-col justify-between p-4 ' +
-        (place.gem ? 'bg-gold-container text-on-gold-container' : 'bg-primary-container text-on-primary-container')
-      }
-    >
-      <span className="msym text-[22px]">{place.gem ? 'diamond' : 'place'}</span>
-      <span>
-        <span className="block text-[11px] font-bold uppercase tracking-[0.08em] opacity-80">{place.area || gov}</span>
-        <span className="mt-1 block font-headline text-sm font-semibold leading-5">{place.tag}</span>
-      </span>
+    <div className={'flex flex-col overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold/60' : 'border-outline')}>
+      {hasPhoto ? (
+        <img src={place.img} alt={place.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="aspect-[4/3] w-full object-cover" />
+      ) : (
+        <div className={'flex items-center justify-between px-4 py-3 ' + (place.gem ? 'bg-gold-container text-on-gold-container' : 'bg-primary-container text-on-primary-container')}>
+          <span className="text-[11px] font-bold uppercase tracking-[0.08em]">{place.area || gov}</span>
+          <span className="msym text-[18px]">{place.gem ? 'diamond' : 'place'}</span>
+        </div>
+      )}
+      <div className="flex flex-col gap-1 p-4">
+        <span className={'text-xs font-semibold ' + (place.gem ? 'text-on-gold-container' : 'text-teal')}>{place.tag}</span>
+        <h3 className="font-headline text-base font-bold text-ink">{place.name}</h3>
+        <p className="text-xs leading-5 text-ink-soft">{place.why}</p>
+      </div>
     </div>
   )
 }
@@ -221,14 +214,7 @@ export default function Itinerary() {
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
                 {plan.places.slice(0, 6).map((place) => (
-                  <div key={place.name} className={'overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold/60' : 'border-outline')}>
-                    <PlaceImage place={place} gov={plan.govs[0]} />
-                    <div className="flex flex-col gap-1 p-4">
-                      <span className={'text-xs font-semibold ' + (place.gem ? 'text-on-gold-container' : 'text-teal')}>{place.tag}</span>
-                      <h3 className="font-headline text-base font-bold text-ink">{place.name}</h3>
-                      <p className="text-xs leading-5 text-ink-soft">{place.why}</p>
-                    </div>
-                  </div>
+                  <PlaceCard key={place.name} place={place} gov={plan.govs[0]} />
                 ))}
               </div>
             </section>
