@@ -301,7 +301,7 @@ export function buildPlan(answers = {}) {
   return {
     source: 'offline',
     title: `${days} days in ${govLabel}, ${TITLES[answers.tripKind] || 'at an easy pace'}`,
-    summary: `A ${days}-day route through ${govLabel} ${WHO[answers.who] || 'for your group'}, built around ${TITLES[answers.tripKind] || 'what you picked'}. ${gems.length ? `It includes ${gems.length === 1 ? 'one place' : `${gems.length} places`} most visitors never reach.` : ''}`.trim(),
+    summary: `A ${days}-day route through ${govLabel} ${WHO[answers.who] || 'for your group'}, built around ${TITLES[answers.tripKind] || 'what you picked'}. ${gems.length ? 'It includes places most visitors never reach, marked on their cards.' : ''}`.trim(),
     govs: govs.map(govName),
     days: planDays,
     places: shown.map((p) => ({
