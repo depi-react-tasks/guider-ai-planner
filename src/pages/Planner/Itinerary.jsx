@@ -42,7 +42,7 @@ function PlaceCard({ place, gov }) {
     <div className={'flex h-fit flex-col overflow-hidden rounded-lg border bg-card ' + (place.gem ? 'border-gold' : 'border-outline')}>
       {hasPhoto ? (
         <div className="relative">
-          <img src={place.img} alt={place.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="aspect-[4/3] w-full object-cover" />
+          <img src={place.img} alt={place.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-32 w-full object-cover" />
           {place.gem && (
             <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-gold px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-gold">
               <span className="msym text-[13px]">diamond</span> Lesser known

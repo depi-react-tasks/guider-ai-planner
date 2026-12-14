@@ -56,32 +56,49 @@ function fill(plan, answers = {}) {
       })),
     }
   })
-  // a photograph is only attached when the place is one we actually hold a
-  // true photograph of, matched by name against the pool
-  const photo = (name) => {
-    const wanted = String(name || '').toLowerCase().trim()
-    if (!wanted) return ''
-    const withPhoto = PLACES.filter((item) => item.img)
-    const exact = withPhoto.find((item) => item.name.toLowerCase().trim() === wanted)
-    if (exact) return exact.img
-    // "Karnak Temple" should still find "Karnak", but only on a whole-word
-    // match, so one monument never borrows another's photograph
-    const loose = withPhoto
-      .filter((item) => {
-        const pool = item.name.toLowerCase().trim()
-        return wanted === pool || wanted.startsWith(pool + ' ') || pool.startsWith(wanted + ' ')
-      })
-      .sort((a, b) => b.name.length - a.name.length)[0]
-    return loose ? loose.img : ''
+  // One set of places drives the whole page. Whatever the schedule visits is
+  // what gets a card, and a place the model listed but never scheduled is
+  // dropped, so the route, the cards and the count cannot drift apart.
+  const norm = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
+  const poolMatch = (name) => {
+    const wanted = norm(name)
+    if (!wanted) return null
+    return (
+      PLACES.find((item) => norm(item.name) === wanted) ||
+      PLACES.filter((item) => {
+        const pool = norm(item.name)
+        return wanted.startsWith(pool + ' ') || pool.startsWith(wanted + ' ')
+      }).sort((a, b) => b.name.length - a.name.length)[0] ||
+      null
+    )
   }
-  const places = (plan.places || []).map((place) => ({
-    name: String(place.name || ''),
-    area: String(place.area || ''),
-    tag: String(place.tag || (place.gem ? 'Lesser known' : 'Worth seeing')),
-    why: String(place.why || ''),
-    gem: Boolean(place.gem),
-    img: place.img || photo(place.name),
-  }))
+  const listed = new Map()
+  ;(plan.places || []).forEach((place) => { if (place && place.name) listed.set(norm(place.name), place) })
+
+  const visited = []
+  days.forEach((day) => {
+    day.items.forEach((item) => {
+      if (item.kind !== 'sight' && item.kind !== 'gem') return
+      const key = norm(item.title)
+      if (!key || visited.some((entry) => entry.key === key)) return
+      visited.push({ key, title: item.title, gov: item.gov, gem: item.gem })
+    })
+  })
+
+  const places = visited.map((entry) => {
+    const fromPlan = listed.get(entry.key) || [...listed.entries()].find(([key]) => key.startsWith(entry.key + ' ') || entry.key.startsWith(key + ' '))?.[1] || null
+    const pool = poolMatch(entry.title)
+    const gem = entry.gem || Boolean(fromPlan && fromPlan.gem) || Boolean(pool && pool.gem)
+    return {
+      name: entry.title,
+      area: (fromPlan && fromPlan.area) || (pool && pool.area) || '',
+      tag: (fromPlan && fromPlan.tag) || (pool && pool.tags && pool.tags[0]) || (gem ? 'Lesser known' : 'Worth seeing'),
+      why: (fromPlan && fromPlan.why) || (pool && pool.why) || '',
+      gem,
+      img: (pool && pool.img) || '',
+    }
+  })
+
   const total = plan.budget && plan.budget.total ? String(plan.budget.total) : 'estimate only'
   return {
     title: String(plan.title || 'Your trip'),
@@ -116,7 +133,9 @@ function forModel(answers) {
 export async function requestPlan(answers, onWait) {
   const remote = await call('/api/plan', { answers: forModel(answers) }, onWait)
   if (remote && usable(remote.plan)) return { ...fill(remote.plan, answers), source: 'ai' }
-  return { ...buildPlan(answers), source: remote && remote.quota ? 'quota' : 'offline' }
+  // the offline plan goes through the same reconciliation, so the cards, the
+  // route and the schedule agree there too
+  return { ...fill(buildPlan(answers), answers), source: remote && remote.quota ? 'quota' : 'offline' }
 }
 
 export async function requestEdit(plan, instruction, onWait) {
