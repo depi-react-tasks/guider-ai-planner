@@ -33,9 +33,21 @@ const SCENE = {
 }
 
 function PlaceImage({ place, gov }) {
-  if (place.img) {
-    return <img src={place.img} alt={place.name} className="aspect-[4/3] w-full object-cover" />
+  const [failed, setFailed] = useState(false)
+  if (place.img && !failed) {
+    return (
+      <img
+        src={place.img}
+        alt={place.name}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className="aspect-[4/3] w-full object-cover"
+      />
+    )
   }
+  // No photograph, or one that did not arrive: the card carries the text
+  // instead of a broken frame.
   return (
     <div
       className={
@@ -128,7 +140,9 @@ export default function Itinerary() {
             <img
               src={(plan.places.find((place) => place.img) || {}).img || SCENE[plan.govs[0]] || 'img/hero-nile-v2.jpg'}
               alt=""
-              className="aspect-[4/3] w-full object-cover"
+              decoding="async"
+              onError={(event) => { event.currentTarget.style.display = 'none' }}
+              className="aspect-[4/3] w-full bg-primary-container object-cover"
             />
           </div>
           <div className="col-span-12 flex flex-col gap-4 md:col-span-8">

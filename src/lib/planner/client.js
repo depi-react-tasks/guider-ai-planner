@@ -6,6 +6,7 @@
 // "waking" note after a few seconds, and the offline engine answers if the
 // service stays asleep, is over its daily quota, or is unreachable.
 import { buildPlan, editPlan, dayCount } from './engine.js'
+import { PLACES } from './places.js'
 
 const BASE = (import.meta.env.VITE_PLANNER_API || 'https://guider-chatbot.onrender.com').replace(/\/$/, '')
 const KEY = 'guider_plan_v1'
@@ -55,13 +56,20 @@ function fill(plan, answers = {}) {
       })),
     }
   })
+  // a photograph is only attached when the place is one we actually hold a
+  // true photograph of, matched by name against the pool
+  const photo = (name) => {
+    const wanted = String(name || '').toLowerCase().trim()
+    const hit = PLACES.find((item) => item.img && item.name.toLowerCase().trim() === wanted)
+    return hit ? hit.img : ''
+  }
   const places = (plan.places || []).map((place) => ({
     name: String(place.name || ''),
     area: String(place.area || ''),
     tag: String(place.tag || (place.gem ? 'Lesser known' : 'Worth seeing')),
     why: String(place.why || ''),
     gem: Boolean(place.gem),
-    img: place.img || '',
+    img: place.img || photo(place.name),
   }))
   const total = plan.budget && plan.budget.total ? String(plan.budget.total) : 'estimate only'
   return {
