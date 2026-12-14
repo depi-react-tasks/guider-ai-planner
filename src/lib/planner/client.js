@@ -83,24 +83,90 @@ function fill(plan, answers = {}) {
       })),
     }
   })
-  // One set of places drives the whole page. Whatever the schedule visits is
-  // what gets a card, and a place the model listed but never scheduled is
-  // dropped, so the route, the cards and the count cannot drift apart.
+  // Every plan, model or offline, goes through the same check before it is
+  // shown: each named place is looked up in our own pool, and the governorate
+  // and area come from that record rather than from the answer. A model that
+  // puts Karnak in Aswan is corrected, not believed.
   const norm = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
   const poolMatch = (name) => {
     const wanted = norm(name)
     if (!wanted) return null
+    const exact = PLACES.find((item) => norm(item.name) === wanted)
+    if (exact) return exact
     return (
-      PLACES.find((item) => norm(item.name) === wanted) ||
       PLACES.filter((item) => {
         const pool = norm(item.name)
         return wanted.startsWith(pool + ' ') || pool.startsWith(wanted + ' ')
-      }).sort((a, b) => b.name.length - a.name.length)[0] ||
-      null
+      }).sort((a, b) => b.name.length - a.name.length)[0] || null
     )
   }
-  const listed = new Map()
-  ;(plan.places || []).forEach((place) => { if (place && place.name) listed.set(norm(place.name), place) })
+
+  const scheduled = new Set()
+  days.forEach((day) => {
+    day.items.forEach((item) => {
+      if (item.kind !== 'sight' && item.kind !== 'gem') return
+      const record = poolMatch(item.title)
+      if (!record) {
+        // not in our pool: it cannot be given an area, a city or a reason we
+        // did not verify, so it leaves the plan instead of inventing one
+        item.drop = true
+        return
+      }
+      item.title = record.name
+      item.gov = record.gov
+      item.area = record.area
+      item.gem = Boolean(record.gem)
+      item.why = record.why
+      item.img = record.img || ''
+      item.verified = true
+      scheduled.add(record.id)
+    })
+    day.items = day.items.filter((item) => !item.drop)
+  })
+
+  // a day that lost its stops is refilled from the pool in its governorate
+  const govOrder = govs.length ? govs : [...new Set(days.flatMap((day) => day.items.map((item) => item.gov)).filter(Boolean))]
+  const spare = (gov) => PLACES.filter((item) => item.gov === gov && !scheduled.has(item.id) && item.hours < 4)
+  days.forEach((day, index) => {
+    const stops = day.items.filter((item) => item.kind === 'sight' || item.kind === 'gem')
+    if (stops.length >= 2) return
+    const gov = (stops[0] && stops[0].gov) || govOrder[Math.min(govOrder.length - 1, Math.floor((index * govOrder.length) / Math.max(1, days.length)))] || govOrder[0]
+    const options = spare(gov)
+    let need = 2 - stops.length
+    for (const record of options) {
+      if (need <= 0) break
+      scheduled.add(record.id)
+      day.items.push({
+        time: '15:00',
+        title: record.name,
+        note: `${record.area}. ${record.why}`,
+        kind: record.gem ? 'gem' : 'sight',
+        gem: Boolean(record.gem),
+        gov: record.gov,
+        area: record.area,
+        why: record.why,
+        img: record.img || '',
+        verified: true,
+        filled: true,
+      })
+      need -= 1
+    }
+    day.items.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
+  })
+
+  // a day whose title names the wrong governorate is renamed to the one its
+  // stops are actually in
+  const allGovNames = Object.values(govNames)
+  days.forEach((day) => {
+    const stops = day.items.filter((item) => item.kind === 'sight' || item.kind === 'gem')
+    if (!stops.length) return
+    const counts = {}
+    stops.forEach((item) => { const name = govNames[item.gov] || ''; if (name) counts[name] = (counts[name] || 0) + 1 })
+    const dominant = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]
+    if (!dominant) return
+    const wrong = allGovNames.some((name) => name !== dominant[0] && String(day.title || '').toLowerCase().includes(name.toLowerCase()))
+    if (wrong) day.title = `${dominant[0]} · ${stops[0].area || govNames[stops[0].gov] || ''}`.trim()
+  })
 
   const visited = []
   days.forEach((day) => {
@@ -108,26 +174,19 @@ function fill(plan, answers = {}) {
       if (item.kind !== 'sight' && item.kind !== 'gem') return
       const key = norm(item.title)
       if (!key || visited.some((entry) => entry.key === key)) return
-      visited.push({ key, title: item.title, gov: item.gov, gem: item.gem })
+      visited.push({ key, title: item.title, gov: item.gov, area: item.area, gem: item.gem, why: item.why, img: item.img })
     })
   })
 
-  const places = visited.map((entry) => {
-    const fromPlan = listed.get(entry.key) || [...listed.entries()].find(([key]) => key.startsWith(entry.key + ' ') || entry.key.startsWith(key + ' '))?.[1] || null
-    const pool = poolMatch(entry.title)
-    const gem = entry.gem || Boolean(fromPlan && fromPlan.gem) || Boolean(pool && pool.gem)
-    return {
-      name: entry.title,
-      // the area is the place's own, never a fallback to the first governorate
-      // of the trip: that is how Aswan places were being labelled Luxor
-      area: (fromPlan && fromPlan.area) || (pool && pool.area) || govNames[entry.gov] || '',
-      gov: govNames[entry.gov] || '',
-      tag: (fromPlan && fromPlan.tag) || (pool && pool.tags && pool.tags[0]) || (gem ? 'Lesser known' : 'Worth seeing'),
-      why: (fromPlan && fromPlan.why) || (pool && pool.why) || '',
-      gem,
-      img: (pool && pool.img) || '',
-    }
-  })
+  const places = visited.map((entry) => ({
+    name: entry.title,
+    area: entry.area || govNames[entry.gov] || '',
+    gov: govNames[entry.gov] || '',
+    tag: (poolMatch(entry.title) || {}).tags ? poolMatch(entry.title).tags[0] : entry.gem ? 'Lesser known' : 'Worth seeing',
+    why: entry.why || (poolMatch(entry.title) || {}).why || '',
+    gem: Boolean(entry.gem),
+    img: entry.img || '',
+  }))
 
   // two places with almost the same name are told apart by their governorate
   const counts = {}
