@@ -264,7 +264,7 @@ export default function Itinerary() {
                         <span className="font-semibold text-ink">{group.gov}</span>
                         <span className="text-xs text-ink-soft">{group.days.length} {group.days.length === 1 ? 'day' : 'days'}</span>
                       </div>
-                      {group.stops.length > 0 && <p className="mt-1 text-xs leading-5 text-ink-soft">{group.stops.slice(0, 4).join(' · ')}</p>}
+                      {group.stops.length > 0 && <p className="mt-1 text-xs leading-5 text-ink-soft">{group.stops.join(' · ')}</p>}
                     </li>
                   ))}
                 </ul>
