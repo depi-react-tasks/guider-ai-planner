@@ -11,18 +11,45 @@ import { PLACES } from './places.js'
 const BASE = (import.meta.env.VITE_PLANNER_API || 'https://guider-chatbot.onrender.com').replace(/\/$/, '')
 const KEY = 'guider_plan_v1'
 
-async function call(path, body, onWait) {
+// The service hands out a short-lived pass. It is fetched, never committed,
+// and it is what separates a real visitor from a script on someone else's site.
+let session = null
+
+async function ensureSession() {
+  if (session && session.expires > Date.now() + 5000) return session.token
+  try {
+    const res = await fetch(`${BASE}/api/plan/session`)
+    if (!res.ok) return null
+    session = await res.json()
+    return session.token
+  } catch {
+    return null
+  }
+}
+
+async function call(path, body, onWait, retry = true) {
   const controller = new AbortController()
   const stop = setTimeout(() => controller.abort(), 150000)
   const wake = setTimeout(() => onWait && onWait(), 6000)
   try {
+    const token = await ensureSession()
+    if (!token) return null
     const res = await fetch(`${BASE}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Planner-Token': token },
       body: JSON.stringify(body),
       signal: controller.signal,
     })
-    if (res.status === 429) return { quota: true }
+    if ((res.status === 401 || res.status === 403) && retry) {
+      session = null
+      clearTimeout(stop)
+      clearTimeout(wake)
+      return call(path, body, onWait, false)
+    }
+    if (res.status === 429) {
+      const body = await res.json().catch(() => ({}))
+      return { quota: body.reason !== 'session limit', capped: body.reason === 'session limit' }
+    }
     if (!res.ok) return null
     return await res.json()
   } catch {
