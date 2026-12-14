@@ -83,6 +83,7 @@ export default function Itinerary() {
 
   const answers = plan.answers || {}
   const dateLabel = answers.start && answers.end ? `${shortDate(answers.start)} - ${shortDate(answers.end)}` : 'Dates to be set'
+  const day = plan.days.find((d) => d.n === active) || plan.days[0]
   // The places section follows the day tabs. "All places" shows the whole
   // trip; picking a day shows that day's stops in the order the day visits
   // them, and the lesser-known count describes whichever set is on screen.
@@ -105,7 +106,6 @@ export default function Itinerary() {
     }
     return (plan.places.find((place) => place.img) || {}).img || SCENE[plan.govs[0]] || 'img/hero-nile-v2.jpg'
   })()
-  const day = plan.days.find((d) => d.n === active) || plan.days[0]
   // Each day belongs to the governorate of its first real stop, counted once,
   // so the route can never claim more days than the trip has.
   const route = plan.days.reduce((groups, item) => {
