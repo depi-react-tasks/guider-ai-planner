@@ -82,7 +82,7 @@ export default function Itinerary() {
 
   const answers = plan.answers || {}
   const dateLabel = answers.start && answers.end ? `${shortDate(answers.start)} - ${shortDate(answers.end)}` : 'Dates to be set'
-  const shownPlaces = plan.places.slice(0, 6)
+  const shownPlaces = plan.places
   const gems = useMemo(() => shownPlaces.filter((p) => p.gem), [plan])
   const day = plan.days.find((d) => d.n === active) || plan.days[0]
   // Each day belongs to the governorate of its first real stop, counted once,
